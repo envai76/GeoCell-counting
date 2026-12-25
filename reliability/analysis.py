@@ -4,9 +4,10 @@ Every reliability number of the paper, from saved detections (CPU only).
 Writes to <out>/:
   auroc_vs_vote_peak.csv, auroc_vs_peak_size_spacing.csv   finding unmatched detections (Table III)
   review_curve.csv                                          share found when the doubtful are reviewed first (Fig. 3)
-  filtering.csv, filtering_paired_ci.csv                    P(match) as the detection filter (Table IV)
-  cue_groups.csv                                            one group of cues added to the vote peak (Table V)
+  filtering.csv, filtering_paired_ci.csv                    P(match) as the detection filter (Table V)
+  cue_groups.csv                                            one group of cues added to the vote peak (Table VI)
   auroc_per_animal.csv                                      RGC only
+  by_region.csv                                             RGC only: scores within each retinal region (Table IV)
   calibration.csv, calibration_bins.csv                     Brier score, ECE
   threshold_leave_one_out.csv                               threshold chosen on out-of-fold validation predictions
 """
@@ -54,7 +55,7 @@ def paired_ci(a, b, animals, hierarchical):
 
 
 def filtering(val, val_gt, test, test_gt, model, radius, gated, hierarchical):
-    """Table IV. `gated` = the DSB2018 case, where the paper's filter is a foreground gate."""
+    """Table V. `gated` = the DSB2018 case, where the paper's filter is a foreground gate."""
     p = C.predict_true(model, test)
     own = test["paper_keep"].to_numpy(bool)
     keeps = {"no filter": np.ones(len(test), bool)}
@@ -130,6 +131,21 @@ def leave_one_out_threshold(val, val_gt, test, test_gt, radius, gated):
     return pd.DataFrame(rows)
 
 
+def by_region(test, models, B=1000):
+    """RGC only. AUROC for unmatched detections within each retinal region (Table IV)."""
+    region = test["sample_id"].str.split("-").str[2]          # sample ids read <animal>-<eye>-<region>-<corner>
+    rows = []
+    for key, name in (("C", "Central"), ("M", "Middle"), ("P", "Peripheral"), (None, "All")):
+        part = test if key is None else test[region == key].reset_index(drop=True)
+        t = C.ranking_table(part, {n: models[n] for n in ("vote peak only", "field geometry")}, B=B).set_index("score")
+        ours = t.loc["field geometry"]
+        row = {"region": name, "unmatched_%": 100 * (1 - part["is_true"].mean()),
+               "auroc_peak": t.loc["vote peak only", "auroc_false"], "auroc_ours": ours["auroc_false"],
+               "gain": ours["auroc_minus_vote peak only"], "gain_lo": ours["diff_lo"], "gain_hi": ours["diff_hi"]}
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def run(val, val_gt, test, test_gt, out, radius, gated, has_animals):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -155,6 +171,7 @@ def run(val, val_gt, test, test_gt, out, radius, gated, has_animals):
             k = (test["animal"] == animal).to_numpy()
             rows.append({"animal": animal, **{n: C.auroc(1 - C.predict_true(m, test[k]), wrong[k]) for n, m in models.items()}})
         save(pd.DataFrame(rows), "auroc_per_animal.csv")
+        save(by_region(test, models), "by_region.csv")
     summary, bins = calibration(val, test)
     save(summary, "calibration.csv")
     save(bins, "calibration_bins.csv")

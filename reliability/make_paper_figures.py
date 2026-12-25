@@ -58,7 +58,7 @@ def review_and_calibration():
               ("tta", "TTA (8 passes)", VIOLET, (0, (5, 1, 1, 1)), "D"),
               ("peak + size + spacing", "Peak + size + spacing", ORANGE, "--", "s"),
               ("vote peak only", "Vote peak only", AQUA, "-.", "^")]
-    fig, axes = plt.subplots(2, 2, figsize=(3.5, 3.45))
+    fig, axes = plt.subplots(2, 2, figsize=(3.5, 2.95))
     FIGS.mkdir(parents=True, exist_ok=True)
     sets = ((RGC, "validation", "RGC"), (DSB, "val", "DSB2018"))
     for col, (folder, val_name, name) in enumerate(sets):
@@ -107,8 +107,8 @@ def review_and_calibration():
     for ax in axes[:, 1]:
         ax.tick_params(labelleft=False)
     handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=2, frameon=False, fontsize=6.3, handlelength=2.6)
-    fig.tight_layout(rect=(0, 0.11, 1, 1), w_pad=0.6, h_pad=0.7)
+    fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False, fontsize=5.8, handlelength=2.0, columnspacing=0.8)
+    fig.tight_layout(rect=(0, 0.085, 1, 1), w_pad=0.6, h_pad=0.4)
     fig.savefig(FIGS / "review_calibration.pdf")
     plt.close(fig)
 
