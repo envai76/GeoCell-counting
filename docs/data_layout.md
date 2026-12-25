@@ -8,13 +8,20 @@ Set `GEOCELL_RGC_ROOT` to a working folder:
 
 ```text
 <data root>/
-  RGC-Approx/                  image-level dataset; manual counts in manual_counts.csv
-  RGC-Structured-Raw/          dic_images/, dots/, Regions/
+  RGC-Approx/                  train/, test/, eval/ (see below); manual counts in manual_counts.csv
+  RGC-Structured-Raw/          images/, dots/, Regions/; dic_images/ is written by rgc/prepare_images.py
   RGC-Structured-Splits/       rgc_structured_manifest.csv   (written by rgc/01)
   RGC-Structured-Prepared/     tiles and tile_index.csv      (written by rgc/02)
   experiments/runs/            checkpoints, one folder per training run
   results/                     reliability results and figures
 ```
+
+RGC-Approx follows the `Dataset/` folder of [XGB_UNetFuse](https://github.com/envai76/XGB_UNetFuse):
+`train/` and `test/` hold `orig/`, `gt/` (point maps), `regions/` and `dic/`; `eval/` holds `orig/` and `dic/`.
+`test/` is used for validation and `eval/` is the held-out test set. The `dic/` images are used for
+evaluation (rgc/12, 13); the contrast-matched training tiles are written by
+`python rgc/prepare_images.py approx`. The manual-count table is
+`match_auto_and_manaull_counts_corrected_high_discrepancy.csv`.
 
 | Run folder in `experiments/runs/` | Written by |
 |---|---|

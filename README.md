@@ -9,6 +9,7 @@ extra forward passes.
 
 ```text
 rgc/           retinal ganglion cells: data preparation, training, decoder tuning, evaluation
+  prepare_images.py  fluorescence images to DIC-like images and training tiles
   geocell_rgc.py   the same pipeline as an importable module
   configs/         frozen decoder settings and animal-level splits
 dsb2018/       DSB2018 nuclei
@@ -34,7 +35,15 @@ Data folders and environment variables are described in [docs/data_layout.md](do
 
 ## RGC experiments
 
-Run the notebooks in `rgc/` in order. The paper calls the model of notebook 03 **GeoCell-V1** and the
+The networks work on DIC-like images made from the fluorescence images. Make them first:
+
+```bash
+python rgc/prepare_images.py structured    # before notebooks 01 and 02
+python rgc/prepare_images.py approx        # before notebook 03
+```
+
+RGC-Approx (images, point maps, region masks and counts) is in
+[XGB_UNetFuse](https://github.com/envai76/XGB_UNetFuse). Then run the notebooks in `rgc/` in order. The paper calls the model of notebook 03 **GeoCell-V1** and the
 model of notebook 05 **GeoCell**.
 
 | Notebooks | Step |
