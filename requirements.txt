@@ -1,6 +1,7 @@
 torch==2.5.1
 torchvision==0.20.1
 monai==1.5.1
+einops==0.8.1
 numpy==1.26.4
 pandas==2.3.3
 scipy==1.15.3

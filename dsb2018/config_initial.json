@@ -1,0 +1,32 @@
+{
+  "seed": 2027,
+  "data_root": "data/processed",
+  "split_file": "data/splits.json",
+  "output_dir": "outputs/dsb2018_initial",
+  "input_channels": 1,
+  "tile_size": 256,
+  "tile_stride": 192,
+  "feature_size": 48,
+  "max_offset": 50.0,
+  "batch_size": 4,
+  "train_crops_per_image": 4,
+  "num_workers": 4,
+  "epochs": 60,
+  "learning_rate": 0.00003,
+  "weight_decay": 0.0001,
+  "early_stopping_patience": 15,
+  "amp": true,
+  "loss_weights": {
+    "offset": 1.0,
+    "centroid": 1.0,
+    "magnitude": 0.5,
+    "outside": 0.3
+  },
+  "inference": {
+    "gaussian_sigma": 3.0,
+    "minimum_peak_distance": 5,
+    "threshold_std_factor": 3.0,
+    "minimum_foreground_magnitude": 0.5,
+    "coherence_threshold": 0.0
+  }
+}

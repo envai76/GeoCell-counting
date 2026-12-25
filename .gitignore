@@ -11,3 +11,19 @@ __pycache__/
 .ipynb_checkpoints/
 .idea/
 .vscode/
+
+# data roots and results
+RGC-*/
+experiments/
+results/
+
+# data and weight formats
+*.npy
+*.zip
+*.tif
+*.tiff
+*.png
+*.jpg
+*.csv
+*.xlsx
+*.onnx

@@ -1,59 +1,95 @@
-# GeoCell anonymous code package
+# GeoCell: Cell Counting with Per-Cell Reliability from a Single Offset Field
 
-This is the code-only review package for the GeoCell experiments. It contains
-the final RGC and DSB2018 preparation, training, validation, inference,
-evaluation, baseline, and plotting notebooks.
+GeoCell learns one two-channel offset field from approximate point annotations. Every foreground pixel
+votes for the centre of its cell; the votes give the counts and locations, and the shape of each vote basin
+says how likely that detection is to match an annotated cell, **P(match)**, without an extra network or
+extra forward passes.
 
-The datasets, trained checkpoints, cached predictions, and generated result
-figures are intentionally excluded. They should be distributed separately.
-
-## Repository structure
+## Layout
 
 ```text
-code/
-  rgc/       RGC-Approx and RGC-Structured notebooks
-  dsb2018/   DSB2018 notebooks and supporting scripts
-requirements.txt
-DATA_LAYOUT.md
+rgc/           retinal ganglion cells: data preparation, training, decoder tuning, evaluation
+  geocell_rgc.py   the same pipeline as an importable module
+  configs/         frozen decoder settings and animal-level splits
+dsb2018/       DSB2018 nuclei
+  geocell/         network, losses, dataset, decoding, metrics
+  notebooks/       run in numerical order
+reliability/   P(match), comparison with test-time augmentation, calibration, paper figures
+robustness/    support radius, loss ablation, decoder sensitivity, click noise, runtime
+tools/         export_weights.py (weights-only copy of a checkpoint)
+docs/          data layout
 ```
 
-All notebooks have been copied from the experimental workspace, had their
-saved outputs cleared, and had personal paths replaced with neutral,
-configurable paths. The original notebooks and all datasets were left
-unchanged.
+Data, trained weights and result files are not part of this repository.
 
-## RGC execution order
+## Install
 
-1. `00_Create_RGC_Structured_Animal_Level_Splits.ipynb`
-2. `01_Prepare_RGC_Structured_Tiles.ipynb`
-3. `01_Original_One_Head_Baseline.ipynb`
-4. `03A_Continue_V1_on_RGC_Structured.ipynb`
-5. `03C_V1_HardBackground_Sink_Overlap.ipynb`
-6. `05_Compare_V1_vs_V1C_RGC_Structured_Validation.ipynb`
-7. `06_V1C_Offset_Basin_Radius_Validation.ipynb`
-8. `07_V1C_Per_Image_Adaptive_Basin_Validation.ipynb`
-9. `08_V1C_Crowding_Aware_Adaptive_Basin.ipynb`
-10. `09_Final_Frozen_Train_Validation_Test_Results.ipynb`
-11. `10_Bland_Altman_Final_RGC.ipynb`
+Python 3.10 and a CUDA GPU for training and inference.
 
-The RGC-Approx evaluations are in notebooks `14` and `15`. The CellPose
-comparison is in notebook `17`.
+```bash
+pip install -r requirements.txt
+```
 
-Set the `GEOCELL_RGC_ROOT` environment variable to the local RGC working root.
-For the RGC-Approx manual-count file, set `GEOCELL_RGC_APPROX_COUNTS`.
+Data folders and environment variables are described in [docs/data_layout.md](docs/data_layout.md).
 
-## DSB2018 execution order
+## RGC experiments
 
-1. `00_Setup_and_Checks.ipynb`
-2. `01_Prepare_and_Inspect_Data.ipynb`
-3. `09_Train_Offset_Only_V2.ipynb`
-4. `10_Tune_Offset_Only_V2.ipynb`
-5. `10C_Adaptive_Foreground_Filter_Comparison.ipynb`
-6. `10B_Full_Validation_Export.ipynb`
-7. `11B_Final_Test_With_Background_Filter.ipynb`
-8. `06_Official_Benchmark_Evaluation.ipynb`
+Run the notebooks in `rgc/` in order. The paper calls the model of notebook 03 **GeoCell-V1** and the
+model of notebook 05 **GeoCell**.
 
-The release focuses on the final offset-only counting and localization
-pipeline. Optional watershed-based coarse-region comparison notebooks are not
-part of this code package.
+| Notebooks | Step |
+|---|---|
+| 01, 02 | animal-level splits, training tiles |
+| 03 | initial model on RGC-Approx |
+| 04, 05 | fine-tuning on RGC-Structured, refinement with hard-background, sink and overlap losses |
+| 06 | effect of the refinement on validation |
+| 07, 08, 09 | decoder thresholds on validation: fixed, scale-adaptive, crowding-aware |
+| 10, 11 | frozen evaluation and Bland-Altman analysis |
+| 12, 13 | evaluation on RGC-Approx |
+| 14 | Cellpose-SAM baseline on RGC-Structured |
 
+Notebooks 10, 12 and 13 read the decoder settings written by notebook 09. To skip the tuning, copy
+`rgc/configs/decoder.json` to
+`<data root>/experiments/validation_crowding_aware_threshold/frozen_crowding_basin_config.json`.
+
+## DSB2018 experiments
+
+Run `dsb2018/notebooks/` from 01 to 10. Notebook 03 trains the initial model that notebook 04 starts from;
+04 is the model reported in the paper. Notebooks 09 and 10 derive coarse cell regions from the vote
+destinations; `dsb2018/region_disc_baseline.py` is the fixed-radius disc baseline they are compared with.
+See [dsb2018/DATA_SOURCE.md](dsb2018/DATA_SOURCE.md) for the dataset.
+
+## Per-cell reliability (no training)
+
+```bash
+python reliability/run_rgc.py --tta
+python reliability/run_dsb.py --tta
+python reliability/make_paper_figures.py
+```
+
+The first run of each script stores every candidate detection with its basin features; later runs need no
+GPU. Leave out `--tta` to skip the eight-view comparison.
+
+| In the paper | File written by `run_rgc.py` / `run_dsb.py` |
+|---|---|
+| finding unmatched detections (AUROC) | `auroc_vs_vote_peak.csv`, `tta/test_ranking.csv` |
+| review curves | `review_curve.csv` |
+| P(match) as the detection filter | `filtering.csv`, `filtering_paired_ci.csv` |
+| groups of cues | `cue_groups.csv` |
+| calibration | `calibration.csv`, `calibration_bins.csv` |
+| threshold chosen on out-of-fold predictions | `threshold_leave_one_out.csv` |
+
+## Robustness
+
+| Folder | Experiment |
+|---|---|
+| `robustness/support_radius` | training support of 15 or 35 px instead of 25 |
+| `robustness/loss_ablation` | without the sink or the hard-background losses |
+| `robustness/decoder_sensitivity` | merge distance, vote smoothing, peak threshold and distance |
+| `robustness/click_displacement` | retraining with displaced clicks: `python run_click_displacement.py --sigma 5` |
+| `robustness/runtime` | parameters, memory, time per image |
+
+## Not included
+
+The U-Net, Light-U-Net and Cellpose 2.0 rows of the RGC-Approx comparison come from earlier work and are
+not reproduced by this repository.
