@@ -2,7 +2,7 @@
 Figures 3 and 4 of the paper, from the saved results of run_rgc.py and run_dsb.py (no GPU).
 
     python reliability/make_paper_figures.py
-writes <GEOCELL_RGC_ROOT>/results/figures/review_curves.pdf and doubtful_cells.png
+writes <GEOCELL_RGC_ROOT>/results/figures/review_calibration.pdf and doubtful_cells.png
 """
 import json
 import os
@@ -32,30 +32,84 @@ BLUE, ORANGE, AQUA, YELLOW = "#2a78d6", "#eb6834", "#1baf7a", "#ffd400"
 plt.rcParams.update({"font.size": 7, "font.family": "serif", "pdf.fonttype": 42})
 
 
-def review_curves():
-    FIGS.mkdir(parents=True, exist_ok=True)
+VIOLET = "#4a3aa7"
+BINS = np.array([0, .1, .3, .5, .7, .9, 1.0001])
+
+
+def tta_curve(folder, per_image):
+    """The 8-pass curve at the same review shares as the others, from the saved per-detection TTA scores."""
+    det = pd.read_csv(folder / "test_scores.csv", dtype={"sample_id": str})
+    doubt = det["doubt: TTA + logistic fit (8 passes)"]
+    ranked = doubt.groupby(det["sample_id"]) if per_image else doubt
+    rank = ranked.rank(ascending=False, pct=True, method="first").to_numpy()
+    wrong = ~det["is_true"].to_numpy(bool)
+    g = pd.DataFrame([{"reviewed_%": 100 * f, "false_found_%": 100 * (wrong & (rank <= f)).sum() / wrong.sum()}
+                      for f in (0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5)])
+    saved = pd.read_csv(folder / "test_review_curve.csv")
+    saved = saved[saved["score"] == "TTA + logistic fit (8 passes)"]
+    merged = g.round({"reviewed_%": 3}).merge(saved.round({"reviewed_%": 3}), on="reviewed_%")
+    assert len(merged) >= 4 and np.allclose(merged["false_found_%_x"], merged["false_found_%_y"]), merged
+    return g
+
+
+def review_and_calibration():
+    """Fig. 3: review effort (top row) and calibration (bottom row), RGC left and DSB2018 right."""
     series = [("field geometry", "Field geometry (ours)", BLUE, "-", "o"),
+              ("tta", "TTA (8 passes)", VIOLET, (0, (5, 1, 1, 1)), "D"),
               ("peak + size + spacing", "Peak + size + spacing", ORANGE, "--", "s"),
               ("vote peak only", "Vote peak only", AQUA, "-.", "^")]
-    fig, axes = plt.subplots(1, 2, figsize=(3.5, 1.85), sharey=True)
-    for ax, folder, title in ((axes[0], RGC, "(a) RGC, unseen mice"), (axes[1], DSB, "(b) DSB2018 nuclei")):
+    fig, axes = plt.subplots(2, 2, figsize=(3.5, 3.45))
+    FIGS.mkdir(parents=True, exist_ok=True)
+    sets = ((RGC, "validation", "RGC"), (DSB, "val", "DSB2018"))
+    for col, (folder, val_name, name) in enumerate(sets):
+        ax = axes[0, col]
         table = pd.read_csv(folder / "review_curve.csv")
+        has_tta = (folder / "tta" / "test_scores.csv").exists()
+        eight = tta_curve(folder / "tta", per_image=folder == RGC) if has_tta else None
         for key, label, colour, style, marker in series:
-            g = table[table["score"] == key]
+            if key == "tta" and eight is None:
+                continue
+            g = eight if key == "tta" else table[table["score"] == key]
+            assert len(g), (name, key)
             ax.plot(np.r_[0, g["reviewed_%"]], np.r_[0, g["false_found_%"]], color=colour, ls=style,
-                    marker=marker, ms=2.6, lw=1.2, label=label)
-        ax.plot([0, 50], [0, 50], color="0.55", ls=":", lw=1, label="Random order")
-        ax.set_title(title, fontsize=7)
+                    marker=marker, ms=2.4, lw=1.1, label=label)
+        ax.plot([0, 50], [0, 50], color="0.55", ls=":", lw=1, label="Random / perfect")
+        ax.set_title(f"({'ab'[col]}) {name}: review", fontsize=7)
         ax.set_xlim(0, 51)
         ax.set_ylim(0, 100)
-        ax.set_xlabel("Detections reviewed (%)")
+        ax.set_xlabel("Detections reviewed (%)", labelpad=1)
+
+        ax = axes[1, col]
+        read = lambda s: pd.read_csv(folder / f"detections_{s}.csv", dtype={"sample_id": str, "animal": str})
+        val, test = read(val_name), read("test")
+        y = test["is_true"].to_numpy(float)
+        for key, label, colour, style, marker in series:
+            if key not in ("field geometry", "vote peak only"):
+                continue
+            prob = C.predict_true(C.fit_logistic(val, C.SETS[key]), test)
+            which = np.digitize(prob, BINS) - 1
+            keep = [b for b in range(len(BINS) - 1) if (which == b).any()]
+            x = [prob[which == b].mean() for b in keep]
+            share = [y[which == b].mean() for b in keep]
+            ax.plot(x, share, color=colour, ls=style, marker=marker, ms=2.8, lw=1.1)
+            print(name, key, "n per bin", [int((which == b).sum()) for b in keep],
+                  "P", np.round(x, 2).tolist(), "matched", np.round(share, 2).tolist())
+        ax.plot([0, 1], [0, 1], color="0.55", ls=":", lw=1)
+        ax.set_title(f"({'cd'[col]}) {name}: calibration", fontsize=7)
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.set_xlabel("Predicted P(match)", labelpad=1)
+    axes[0, 0].set_ylabel("Unmatched found (%)")
+    axes[1, 0].set_ylabel("Share matched")
+    for ax in axes.flat:
         ax.grid(color="0.9", lw=0.5)
         ax.spines[["top", "right"]].set_visible(False)
-    axes[0].set_ylabel("Unmatched found (%)")
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=2, frameon=False, fontsize=6.5)
-    fig.tight_layout(rect=(0, 0.14, 1, 1), w_pad=0.6)
-    fig.savefig(FIGS / "review_curves.pdf")
+    for ax in axes[:, 1]:
+        ax.tick_params(labelleft=False)
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=2, frameon=False, fontsize=6.3, handlelength=2.6)
+    fig.tight_layout(rect=(0, 0.11, 1, 1), w_pad=0.6, h_pad=0.7)
+    fig.savefig(FIGS / "review_calibration.pdf")
     plt.close(fig)
 
 
@@ -154,6 +208,6 @@ def doubtful_cells():
 
 
 if __name__ == "__main__":
-    review_curves()
+    review_and_calibration()
     doubtful_cells()
     print("written to", FIGS)
