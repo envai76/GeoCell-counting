@@ -17,9 +17,13 @@ dsb2018/       DSB2018 nuclei
   notebooks/       run in numerical order
 reliability/   P(match), comparison with test-time augmentation, calibration, paper figures
 robustness/    support radius, loss ablation, decoder sensitivity, click noise, runtime
-tools/         export_weights.py (weights-only copy of a checkpoint)
+tools/         export_weights (weights-only copy of a checkpoint)
 docs/          data layout
 ```
+
+Every step can be run from a notebook. The steps that also exist as `.py` scripts hold the same code in
+both forms. Shared code (`rgc/geocell_rgc.py`, `reliability/features.py`, `reliability/analysis.py`,
+`reliability/test_time_augmentation.py`, `dsb2018/geocell/`) is imported by both.
 
 Data, trained weights and result files are not part of this repository.
 
@@ -35,7 +39,8 @@ Data folders and environment variables are described in [docs/data_layout.md](do
 
 ## RGC experiments
 
-The networks work on DIC-like images made from the fluorescence images. Make them first:
+The networks work on DIC-like images made from the fluorescence images. Make them first, with
+`rgc/00_prepare_images.ipynb` or:
 
 ```bash
 python rgc/prepare_images.py structured    # before notebooks 01 and 02
@@ -63,12 +68,14 @@ Notebooks 10, 12 and 13 read the decoder settings written by notebook 09. To ski
 
 ## DSB2018 experiments
 
-Run `dsb2018/notebooks/` from 01 to 10. Notebook 03 trains the initial model that notebook 04 starts from;
+Run `dsb2018/notebooks/` from 01 to 11. Notebook 03 trains the initial model that notebook 04 starts from;
 04 is the model reported in the paper. Notebooks 09 and 10 derive coarse cell regions from the vote
-destinations; `dsb2018/region_disc_baseline.py` is the fixed-radius disc baseline they are compared with.
+destinations; notebook 11 is the fixed-radius disc baseline they are compared with.
 See [dsb2018/DATA_SOURCE.md](dsb2018/DATA_SOURCE.md) for the dataset.
 
 ## Per-cell reliability (no training)
+
+Run `01_rgc_reliability`, `02_dsb_reliability` and `03_paper_figures` in `reliability/`, or:
 
 ```bash
 python reliability/run_rgc.py --tta
@@ -95,7 +102,7 @@ GPU. Leave out `--tta` to skip the eight-view comparison.
 | `robustness/support_radius` | training support of 15 or 35 px instead of 25 |
 | `robustness/loss_ablation` | without the sink or the hard-background losses |
 | `robustness/decoder_sensitivity` | merge distance, vote smoothing, peak threshold and distance |
-| `robustness/click_displacement` | retraining with displaced clicks: `python run_click_displacement.py --sigma 5` |
+| `robustness/click_displacement` | retraining with displaced clicks: `click_displacement.ipynb` or `python run_click_displacement.py --sigma 5` |
 | `robustness/runtime` | parameters, memory, time per image |
 
 ## Not included

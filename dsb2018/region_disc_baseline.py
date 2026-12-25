@@ -50,4 +50,4 @@ else:
         f1=2*tp/max(2*tp+fp+fn,1); dq=tp/max(tp+.5*fp+.5*fn,1e-8); sq=np.mean(ious) if ious else 0
         out.append(dict(sid=sid,dice=dice,iou=iou,f1_050=f1,pq=dq*sq))
     d=pd.DataFrame(out); print('images',len(d)); print(d[['dice','iou','f1_050','pq']].mean().round(3).to_dict())
-    d.to_csv(str(Path.home()/'work'/f'disc_R{Rad:.1f}.csv'),index=False)
+    d.to_csv(f'outputs/disc_R{Rad:.1f}.csv',index=False)
